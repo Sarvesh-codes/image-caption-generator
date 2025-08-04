@@ -1,0 +1,28 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environment
+venv/
+
+# Environment variable files
+.env
+
+# Jupyter notebook checkpoints
+.ipynb_checkpoints/
+
+# OS/macOS-specific files
+.DS_Store
+__MACOSX/
+
+# Dataset folders and large generated files
+all_captions/
+all_images/
+Flickr8k_Dataset/
+Flickr8k_test/
+
+# Archive files
+*.zip
+*.rar
