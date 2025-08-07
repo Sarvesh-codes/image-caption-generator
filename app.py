@@ -47,53 +47,36 @@ def greedy_search(photo):
     final = in_text.split()[1:-1]
     return ' '.join(final)
 
-def beam_search(photo, k=3):
-    photo = photo.reshape(1, 2048)
-    in_text = '<start>'
-    
-    # First prediction
-    sequence = [words_to_indices[s] for s in in_text.split(" ") if s in words_to_indices]
-    sequence = pad_sequences([sequence], maxlen=max_length, padding='post')
-    y_pred = model.predict([photo, sequence], verbose=0).reshape(-1)
+def beam_search(photo, k):
+    start_seq = ["<start>"]
+    sequences = [(start_seq, 1.0)]  # (sequence, score)
+    completed_sequences = []
 
-    predicted = [(i, y_pred[i]) for i in range(len(y_pred))]
-    predicted = sorted(predicted, key=lambda x: x[1], reverse=True)
+    while len(completed_sequences) < k and len(sequences) > 0:
+        all_candidates = []
 
-    b_search = []
-    for i in range(k):
-        word = indices_to_words.get(predicted[i][0], '<unk>')
-        b_search.append((in_text + ' ' + word, predicted[i][1]))
-
-    # Expand each sequence
-    for _ in range(max_length):
-        b_search_square = []
-        for text, score in b_search:
-            if text.split()[-1] == "<end>":
-                b_search_square.append((text, score))
+        for seq, score in sequences:
+            if seq[-1] == "<end>":
+                completed_sequences.append((seq, score))
                 continue
 
-            sequence = [words_to_indices[s] for s in text.split(" ") if s in words_to_indices]
-            sequence = pad_sequences([sequence], maxlen=max_length, padding='post')
-            y_pred = model.predict([photo, sequence], verbose=0).reshape(-1)
+            sequence_ids = [words_to_indices[word] for word in seq if word in words_to_indices]
+            sequence_ids = pad_sequences([sequence_ids], maxlen=max_length, padding='post')
 
-            predicted = [(i, y_pred[i]) for i in range(len(y_pred))]
-            predicted = sorted(predicted, key=lambda x: x[1], reverse=True)
+            y_pred = model.predict([photo, sequence_ids], verbose=0)[0]
+            top_preds = np.argsort(y_pred)[-k:][::-1]
 
-            for i in range(k):
-                word = indices_to_words.get(predicted[i][0], '<unk>')
-                new_text = text + ' ' + word
-                new_score = score * predicted[i][1]  
-                b_search_square.append((new_text, new_score))
+            for word_idx in top_preds:
+                word = indices_to_words[word_idx]
+                new_seq = seq + [word]
+                new_score = score * y_pred[word_idx]
+                all_candidates.append((new_seq, new_score))
 
-        if b_search_square:
-            b_search = sorted(b_search_square, key=lambda x: x[1], reverse=True)[:k]
-        else:
-            break
+        sequences = sorted(all_candidates, key=lambda tup: tup[1], reverse=True)[:k]
 
-    final = b_search[0][0].split()
-    final = [word for word in final if word not in ("<start>", "<end>")]
-    return ' '.join(final)
-
+    best_seq = sorted(completed_sequences, key=lambda tup: tup[1], reverse=True)[0][0]
+    final_caption = [word for word in best_seq if word not in ("<start>", "<end>")]
+    return " ".join(final_caption)
 
 # Streamlit UI 
 st.title("📸 Image Caption Generator")
